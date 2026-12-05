@@ -209,3 +209,82 @@ raafaBtn.addEventListener("click", () => {
     </div>
   `;
 });
+const students = [];
+
+function getInputs() {
+  const name = document.getElementById("studentName").value.trim();
+  const s1 = Number(document.getElementById("sub1").value);
+  const s2 = Number(document.getElementById("sub2").value);
+  const s3 = Number(document.getElementById("sub3").value);
+  const attendance = Number(document.getElementById("attendance").value);
+
+  if (!name) return alert("من فضلك أدخلي اسم الطالب");
+  if ([s1, s2, s3, attendance].some((n) => Number.isNaN(n) || n < 0 || n > 100)) {
+    return alert("تأكدي أن الدرجات ونسبة الحضور بين 0 و 100");
+  }
+
+  return { name, grades: [s1, s2, s3], attendance };
+}
+
+function calcAverage(arr) {
+  return +(arr.reduce((sum, n) => sum + n, 0) / arr.length).toFixed(2);
+}
+
+function renderStudentsList() {
+  const listContainer = document.getElementById("studentsList");
+  if (students.length === 0) {
+    listContainer.innerHTML = "<p>لم يتم إضافة أي طالب بعد.</p>";
+    return;
+  }
+
+  listContainer.innerHTML = students
+    .map((st, idx) => {
+      const avg = calcAverage(st.grades);
+      return `<p>${idx + 1}. <strong>${st.name}</strong> — المتوسط: ${avg} — الحضور: ${st.attendance}%</p>`;
+    })
+    .join("");
+}
+
+document.getElementById("addStudentBtn").addEventListener("click", () => {
+  const data = getInputs();
+  if (!data) return;
+
+  students.push({
+    ...data,
+    finalGrades: [...data.grades],
+    graceApplied: false,
+  });
+
+  renderStudentsList();
+});
+
+document.getElementById("graceBtn").addEventListener("click", () => {
+  const reportContainer = document.getElementById("graceReport");
+
+  if (students.length === 0) {
+    reportContainer.innerHTML = "<p>أضيفي طالبًا واحدًا على الأقل قبل تفعيل اللجنة.</p>";
+    return;
+  }
+
+  const rows = students.map((st) => {
+    st.finalGrades = [...st.grades];
+    st.graceApplied = false;
+
+    const oldAvg = calcAverage(st.grades);
+    if (st.attendance >= 75 && oldAvg >= 45 && oldAvg < 50) {
+      let needed = Math.min(5, Math.ceil(50 * st.grades.length - oldAvg * st.grades.length));
+      for (let i = 0; i < st.finalGrades.length && needed > 0; i++) {
+        const add = Math.min(100 - st.finalGrades[i], needed);
+        st.finalGrades[i] += add;
+        needed -= add;
+        st.graceApplied = true;
+      }
+    }
+
+    const newAvg = calcAverage(st.finalGrades);
+    const status = st.attendance < 75 ? "راسب (غياب)" : newAvg >= 50 ? "ناجح" : "راسب";
+    return `<p><strong>${st.name}</strong>: متوسط قبل (${oldAvg}) ← بعد (${newAvg}) | الحالة: ${status}</p>`;
+  });
+
+  reportContainer.innerHTML = rows.join("");
+});
